@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Електронний словник евфемізмів та дисфемізмів англомовних ЗМІ</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f8f7f3;
+    --surface: #ffffff;
+    --border: #e2e0d8;
+    --text: #1a1a1a;
+    --text-muted: #6b6a65;
+    --euph: #0f6e56;
+    --euph-bg: #e1f5ee;
+    --dysph: #993c1d;
+    --dysph-bg: #faece7;
+    --accent: #534ab7;
+    --accent-bg: #eeedfe;
+    --tag-bg: #f1efe8;
+    --tag-text: #5f5e5a;
+  }
+  body { font-family: Georgia, 'Times New Roman', serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 2rem; text-align: center; }
+  header h1 { font-size: 1.7rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.4rem; }
+  header p { color: var(--text-muted); font-size: 0.95rem; font-style: italic; }
+  
+  .controls { padding: 1.5rem 2rem; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .search-wrap { flex: 1; min-width: 220px; position: relative; }
+  .search-wrap input { width: 100%; padding: 10px 16px 10px 40px; border: 1px solid var(--border); border-radius: 8px; font-size: 15px; font-family: inherit; background: var(--bg); outline: none; }
+  .search-wrap input:focus { border-color: var(--accent); }
+  .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 14px; }
+  
+  select { padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit; background: var(--bg); cursor: pointer; outline: none; }
+  select:focus { border-color: var(--accent); }
+  
+  .filter-btns { display: flex; gap: 6px; }
+  .filter-btn { padding: 8px 16px; border-radius: 20px; border: 1px solid var(--border); font-size: 13px; cursor: pointer; font-family: inherit; background: var(--bg); transition: all 0.15s; }
+  .filter-btn.active-all { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .filter-btn.active-euph { background: var(--euph); color: #fff; border-color: var(--euph); }
+  .filter-btn.active-dysph { background: var(--dysph); color: #fff; border-color: var(--dysph); }
+  .filter-btn:hover { border-color: var(--accent); }
+  
+  .stats-bar { padding: 1rem 2rem; display: flex; gap: 24px; flex-wrap: wrap; font-size: 13px; color: var(--text-muted); background: var(--surface); border-bottom: 1px solid var(--border); }
+  .stats-bar span strong { color: var(--text); }
+  
+  .entries { padding: 1.5rem 2rem; display: grid; gap: 1rem; max-width: 1100px; margin: 0 auto; }
+  
+  .entry { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem 1.5rem; cursor: pointer; transition: border-color 0.15s; }
+  .entry:hover { border-color: #b0aec8; }
+  .entry.expanded { border-color: var(--accent); }
+  
+  .entry-header { display: flex; align-items: flex-start; gap: 12px; }
+  .entry-lemma { font-size: 1.2rem; font-weight: 700; font-style: italic; flex: 1; }
+  .tag { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; font-family: Arial, sans-serif; font-style: normal; text-transform: uppercase; letter-spacing: 0.04em; }
+  .tag-euph { background: var(--euph-bg); color: var(--euph); }
+  .tag-dysph { background: var(--dysph-bg); color: var(--dysph); }
+  .domain-tag { background: var(--tag-bg); color: var(--tag-text); font-size: 11px; padding: 3px 9px; border-radius: 10px; font-family: Arial, sans-serif; font-style: normal; }
+  
+  .entry-referent { margin-top: 6px; font-size: 14px; color: var(--text-muted); font-family: Arial, sans-serif; }
+  .entry-referent strong { color: var(--dysph); font-style: italic; font-family: Georgia, serif; }
+  
+  .entry-body { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); display: none; font-family: Arial, sans-serif; }
+  .entry.expanded .entry-body { display: block; }
+  
+  .field { margin-bottom: 0.9rem; }
+  .field-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 4px; }
+  .field-value { font-size: 14px; color: var(--text); line-height: 1.6; }
+  .field-value.quote { background: var(--bg); border-left: 3px solid var(--accent); padding: 10px 14px; border-radius: 0 6px 6px 0; font-style: italic; font-size: 13.5px; color: #333; }
+  .source-pill { display: inline-block; background: var(--accent-bg); color: var(--accent); padding: 2px 10px; border-radius: 10px; font-size: 12px; margin-top: 4px; }
+  .intent-tag { display: inline-block; padding: 3px 10px; border-radius: 10px; font-size: 12px; }
+  .intent-mitigation { background: var(--euph-bg); color: var(--euph); }
+  .intent-discredit { background: var(--dysph-bg); color: var(--dysph); }
+  .intent-stigma { background: #faeeda; color: #854f0b; }
+  .intent-legitimize { background: var(--accent-bg); color: var(--accent); }
+  .intent-desensitize { background: #eaf3de; color: #3b6d11; }
+  
+  .no-results { text-align: center; padding: 4rem 2rem; color: var(--text-muted); font-size: 15px; }
+  
+  footer { text-align: center; padding: 2rem; color: var(--text-muted); font-size: 12px; border-top: 1px solid var(--border); margin-top: 2rem; }
+  
+  @media (max-width: 600px) {
+    header { padding: 1.25rem; }
+    .controls { padding: 1rem; }
+    .entries { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Електронний словник евфемізмів та дисфемізмів</h1>
+  <p>Масмедійний дискурс англійської мови · Корпус 2023–2024 рр.</p>
+</header>
+
+<div class="controls">
+  <div class="search-wrap">
+    <span class="search-icon">&#9906;</span>
+    <input type="text" id="searchInput" placeholder="Пошук за словом, поняттям, сферою..." oninput="applyFilters()">
+  </div>
+  <select id="domainFilter" onchange="applyFilters()">
+    <option value="">Всі сфери</option>
+    <option value="Military & Conflict">Військова сфера</option>
+    <option value="Economy & Finance">Економіка та фінанси</option>
+    <option value="Social Policy">Соціальна політика</option>
+    <option value="Migration">Міграція</option>
+  </select>
+  <select id="sourceFilter" onchange="applyFilters()">
+    <option value="">Всі джерела</option>
+    <option value="The Guardian">The Guardian</option>
+    <option value="BBC News">BBC News</option>
+    <option value="The New York Times">The New York Times</option>
+    <option value="The Economist">The Economist</option>
+  </select>
+  <div class="filter-btns">
+    <button class="filter-btn active-all" onclick="setTypeFilter('all',this)">Усі</button>
+    <button class="filter-btn" onclick="setTypeFilter('euphemism',this)">Евфемізми</button>
+    <button class="filter-btn" onclick="setTypeFilter('dysphemism',this)">Дисфемізми</button>
+  </div>
+</div>
+
+<div class="stats-bar">
+  <span>Показано: <strong id="countShown">0</strong></span>
+  <span>Евфемізмів: <strong id="countEuph">0</strong></span>
+  <span>Дисфемізмів: <strong id="countDysph">0</strong></span>
+</div>
+
+<div class="entries" id="entriesContainer"></div>
+<div class="no-results" id="noResults" style="display:none;">Нічого не знайдено. Спробуйте інший запит.</div>
+
+<footer>
+  Бакалаврська робота · Прикладна лінгвістика · Корпусна база: The Guardian, BBC News, The New York Times, The Economist
+</footer>
+
+<script>
+const data = [
+  {
+    lemma: "collateral damage",
+    type: "euphemism",
+    domain: "Military & Conflict",
+    referent: "civilian deaths / жертви серед цивільних",
+    definition: "Офіційний термін Міністерства оборони США для позначення незапланованих жертв та руйнувань під час воєнних операцій. Медична/технічна метафора знімає моральну відповідальність.",
+    context: "The airstrike caused significant collateral damage in the residential area near the target.",
+    source: "BBC News",
+    year: "2024",
+    intent: "desensitize",
+    intentLabel: "Десенсибілізація",
+    cogModel: "Military metaphor / euphemistic abstraction"
+  },
+  {
+    lemma: "enhanced interrogation techniques",
+    type: "euphemism",
+    domain: "Military & Conflict",
+    referent: "torture / тортури",
+    definition: "Бюрократичний евфемізм, що використовується в офіційних документах ЦРУ та медіа для опису методів фізичного та психологічного примусу, заборонених міжнародним правом.",
+    context: "Officials defended the use of enhanced interrogation techniques as necessary for national security.",
+    source: "The New York Times",
+    year: "2023",
+    intent: "legitimize",
+    intentLabel: "Легітимізація",
+    cogModel: "Bureaucratic jargon / lexical distancing"
+  },
+  {
+    lemma: "surgical strikes",
+    type: "euphemism",
+    domain: "Military & Conflict",
+    referent: "bombing / бомбардування",
+    definition: "Медична метафора, що створює образ точного та мінімально шкідливого удару. Приховує реальні руйнування та жертв серед цивільного населення.",
+    context: "The military carried out surgical strikes against key infrastructure targets.",
+    source: "BBC News",
+    year: "2024",
+    intent: "mitigation",
+    intentLabel: "Пом'якшення",
+    cogModel: "Medical metaphor"
+  },
+  {
+    lemma: "neutralizing the target",
+    type: "euphemism",
+    domain: "Military & Conflict",
+    referent: "killing / вбивство",
+    definition: "Технічна мова кібернетики та хімії застосовується для позначення вбивства людини. Повністю деперсоналізує смерть через технократичну риторику.",
+    context: "Special forces were tasked with neutralizing the target before dawn.",
+    source: "The Guardian",
+    year: "2023",
+    intent: "desensitize",
+    intentLabel: "Десенсибілізація",
+    cogModel: "Technical/scientific register"
+  },
+  {
+    lemma: "boots on the ground",
+    type: "euphemism",
+    domain: "Military & Conflict",
+    referent: "troops deployed / розгорнуті війська",
+    definition: "Метонімічний евфемізм, що замінює живих людей-солдатів на їхній одяг. Применшує масштаб та особисте залучення у збройний конфлікт.",
+    context: "The president ruled out putting boots on the ground despite escalating tensions.",
+    source: "The New York Times",
+    year: "2023",
+    intent: "mitigation",
+    intentLabel: "Пом'якшення",
+    cogModel: "Metonymy / synecdoche"
+  },
+  {
+    lemma: "pacification",
+    type: "euphemism",
+    domain: "Military & Conflict",
+    referent: "occupation / окупація",
+    definition: "Орвеллівський евфемізм з позитивною конотацією миру та спокою, що приховує збройне придушення опору та встановлення контролю над населенням.",
+    context: "The pacification campaign in the northern provinces continued for months.",
+    source: "The Economist",
+    year: "2024",
+    intent: "legitimize",
+    intentLabel: "Легітимізація",
+    cogModel: "Orwellian doublespeak"
+  },
+  {
+    lemma: "ethnic cleansing",
+    type: "euphemism",
+    domain: "Military & Conflict",
+    referent: "genocide / геноцид",
+    definition: "Евфемізм із лексемою 'очищення' (позитивна конотація), що маскує масові вбивства та переселення за етнічною ознакою. Широко критикується правозахисниками.",
+    context: "Human rights groups described the campaign as ethnic cleansing rather than a military operation.",
+    source: "The Guardian",
+    year: "2024",
+    intent: "mitigation",
+    intentLabel: "Пом'якшення",
+    cogModel: "Purification metaphor"
+  },
+  {
+    lemma: "pre-emptive strike",
+    type: "euphemism",
+    domain: "Military & Conflict",
+    referent: "unprovoked aggression / неспровокована агресія",
+    definition: "Правовий і медійний термін, що легітимізує першочерговий напад, представляючи його як захисну міру. Смістив акцент із агресії на самозахист.",
+    context: "The government justified the pre-emptive strike as necessary to prevent a larger attack.",
+    source: "BBC News",
+    year: "2023",
+    intent: "legitimize",
+    intentLabel: "Легітимізація",
+    cogModel: "Legal register / reframing"
+  },
+  {
+    lemma: "freedom fighters",
+    type: "euphemism",
+    domain: "Military & Conflict",
+    referent: "armed insurgents / збройні повстанці",
+    definition: "Героїзуючий евфемізм, що наділяє учасників збройних формувань позитивним образом борців за незалежність. Використовується залежно від ідеологічної позиції видання.",
+    context: "The newspaper referred to the rebel group as freedom fighters rather than terrorists.",
+    source: "The Guardian",
+    year: "2024",
+    intent: "legitimize",
+    intentLabel: "Легітимізація",
+    cogModel: "Ideological framing"
+  },
+  {
+    lemma: "butchery",
+    type: "dysphemism",
+    domain: "Military & Conflict",
+    referent: "military operation / військова операція",
+    definition: "Дисфемізм, що порівнює військові дії з різниною тварин. Максимально деградує образ супротивника, позбавляючи його будь-якої легітимності.",
+    context: "Activists condemned the operation as sheer butchery with no military justification.",
+    source: "The Guardian",
+    year: "2023",
+    intent: "discredit",
+    intentLabel: "Дискредитація",
+    cogModel: "Animal/slaughter metaphor"
+  },
+  {
+    lemma: "war machine",
+    type: "dysphemism",
+    domain: "Military & Conflict",
+    referent: "armed forces / збройні сили",
+    definition: "Механічна метафора дегуманізує армію, представляючи її як бездушний механізм знищення без моральних обмежень.",
+    context: "Critics described the regime's war machine as unstoppable without international intervention.",
+    source: "The New York Times",
+    year: "2024",
+    intent: "discredit",
+    intentLabel: "Дискредитація",
+    cogModel: "Mechanization metaphor"
+  },
+  {
+    lemma: "regime",
+    type: "dysphemism",
+    domain: "Military & Conflict",
+    referent: "government / уряд",
+    definition: "Термін із негативними історичними конотаціями (тоталітаризм), що вживається замість нейтрального 'government'. Делегітимізує владу, маркуючи її як нелегітимну.",
+    context: "The regime's crackdown on protesters drew widespread international condemnation.",
+    source: "BBC News",
+    year: "2024",
+    intent: "discredit",
+    intentLabel: "Дискредитація",
+    cogModel: "Historical negative connotation"
+  },
+  {
+    lemma: "negative growth",
+    type: "euphemism",
+    domain: "Economy & Finance",
+    referent: "recession / рецесія",
+    definition: "Оксиморон-евфемізм із фінансової аналітики. Математична абстракція приховує реальний економічний занепад, щоб не спровокувати паніку серед інвесторів та населення.",
+    context: "The central bank warned of two consecutive quarters of negative growth.",
+    source: "The Economist",
+    year: "2023",
+    intent: "mitigation",
+    intentLabel: "Пом'якшення",
+    cogModel: "Mathematical abstraction / oxymoron"
+  },
+  {
+    lemma: "restructuring",
+    type: "euphemism",
+    domain: "Economy & Finance",
+    referent: "mass layoffs / масові звільнення",
+    definition: "Корпоративний евфемізм, що представляє скорочення персоналу як організаційне вдосконалення. Нейтралізує соціальну та емоційну гостроту звільнень.",
+    context: "The tech giant announced a major restructuring that would affect 12,000 employees.",
+    source: "The New York Times",
+    year: "2024",
+    intent: "mitigation",
+    intentLabel: "Пом'якшення",
+    cogModel: "Corporate euphemism / organizational jargon"
+  },
+  {
+    lemma: "market correction",
+    type: "euphemism",
+    domain: "Economy & Finance",
+    referent: "stock market crash / обвал ринку",
+    definition: "Термін із конотацією 'виправлення помилки', що применшує масштаб фінансового краху. Позиціонує руйнівне падіння як природний та навіть бажаний процес.",
+    context: "Analysts described the 20% drop as a necessary market correction after years of overvaluation.",
+    source: "The Economist",
+    year: "2023",
+    intent: "mitigation",
+    intentLabel: "Пом'якшення",
+    cogModel: "Normalizing metaphor"
+  },
+  {
+    lemma: "pre-owned",
+    type: "euphemism",
+    domain: "Economy & Finance",
+    referent: "used / вживаний",
+    definition: "Рекламний евфемізм, що замінює нейтральне 'used' на лексему з нейтральним або навіть позитивним забарвленням. Підвищує ринкову вартість товару через мовний маніпулятивний засіб.",
+    context: "The dealership advertised a wide selection of pre-owned vehicles at competitive prices.",
+    source: "The New York Times",
+    year: "2023",
+    intent: "legitimize",
+    intentLabel: "Легітимізація",
+    cogModel: "Advertising register"
+  },
+  {
+    lemma: "revenue enhancement",
+    type: "euphemism",
+    domain: "Economy & Finance",
+    referent: "tax increase / підвищення податків",
+    definition: "Бюрократичний евфемізм, що замінює непопулярне підвищення податків нейтральним бізнес-терміном. Приховує реальний фінансовий тягар для платників податків.",
+    context: "The government proposed a series of revenue enhancements to fund healthcare reform.",
+    source: "The Economist",
+    year: "2024",
+    intent: "mitigation",
+    intentLabel: "Пом'якшення",
+    cogModel: "Business jargon / euphemistic abstraction"
+  },
+  {
+    lemma: "rightsizing",
+    type: "euphemism",
+    domain: "Economy & Finance",
+    referent: "downsizing / скорочення штату",
+    definition: "Неологізм-евфемізм із позитивною конотацією пошуку 'правильного розміру'. Представляє болісне скорочення як раціональну і необхідну оптимізацію.",
+    context: "The CEO described the process as rightsizing rather than layoffs to maintain morale.",
+    source: "The Economist",
+    year: "2024",
+    intent: "mitigation",
+    intentLabel: "Пом'якшення",
+    cogModel: "Neologism / positive reframing"
+  },
+  {
+    lemma: "financial meltdown",
+    type: "dysphemism",
+    domain: "Economy & Finance",
+    referent: "financial crisis / фінансова криза",
+    definition: "Катастрофічна метафора ядерної аварії (meltdown = розплавлення реактора) підсилює драматизм і масштаб економічного краху. Провокує тривогу та паніку серед читачів.",
+    context: "Economists warned of a potential financial meltdown if interest rates continued to rise.",
+    source: "The Guardian",
+    year: "2023",
+    intent: "stigma",
+    intentLabel: "Стигматизація",
+    cogModel: "Nuclear disaster metaphor"
+  },
+  {
+    lemma: "bailout junkie",
+    type: "dysphemism",
+    domain: "Economy & Finance",
+    referent: "company receiving state aid / компанія, що отримує держдопомогу",
+    definition: "Наркотична метафора 'junkie' (наркоман) стигматизує компанії або держави, що залежать від державної фінансової підтримки. Імплікує безвідповідальність та залежність.",
+    context: "Critics labelled the bank a bailout junkie for repeatedly seeking government rescue.",
+    source: "The Economist",
+    year: "2023",
+    intent: "discredit",
+    intentLabel: "Дискредитація",
+    cogModel: "Drug addiction metaphor"
+  },
+  {
+    lemma: "tax grab",
+    type: "dysphemism",
+    domain: "Economy & Finance",
+    referent: "tax increase / підвищення податків",
+    definition: "Агресивна метафора 'grab' (захоплення, хапання) представляє законне підвищення податків як насильницьке пограбування. Використовується опозиційними медіа для дискредитації урядової фіскальної політики.",
+    context: "The new levy was described by critics as a naked tax grab from working families.",
+    source: "The Economist",
+    year: "2024",
+    intent: "discredit",
+    intentLabel: "Дискредитація",
+    cogModel: "Robbery metaphor"
+  },
+  {
+    lemma: "fat cats",
+    type: "dysphemism",
+    domain: "Economy & Finance",
+    referent: "wealthy executives / заможні керівники",
+    definition: "Тваринна метафора ненажерливого кота, що символізує жадібність та паразитизм. Маркує корпоративну еліту як морально нижчий клас, що нещадно наживається на інших.",
+    context: "Unions attacked the pay packages of fat cats while workers faced pay freezes.",
+    source: "The Guardian",
+    year: "2023",
+    intent: "discredit",
+    intentLabel: "Дискредитація",
+    cogModel: "Animal metaphor / greed imagery"
+  },
+  {
+    lemma: "unhoused person",
+    type: "euphemism",
+    domain: "Social Policy",
+    referent: "homeless person / безпритульна людина",
+    definition: "Інклюзивний евфемізм руху за права бездомних. Замінює 'homeless' (без дому), акцентуючи увагу на структурній проблемі відсутності житла, а не особистій невдачі.",
+    context: "The city launched a new programme to provide services for unhoused persons in the downtown area.",
+    source: "The Guardian",
+    year: "2024",
+    intent: "mitigation",
+    intentLabel: "Пом'якшення",
+    cogModel: "Structural reframing / identity-first language"
+  },
+  {
+    lemma: "correctional facility",
+    type: "euphemism",
+    domain: "Social Policy",
+    referent: "prison / в'язниця",
+    definition: "Інституційний евфемізм, що наголошує на реабілітаційній функції ув'язнення. Гуманізує образ пенітенціарної системи, приховуючи її каральний характер.",
+    context: "The state opened a new correctional facility to address prison overcrowding.",
+    source: "The New York Times",
+    year: "2023",
+    intent: "legitimize",
+    intentLabel: "Легітимізація",
+    cogModel: "Institutional euphemism / positive reframing"
+  },
+  {
+    lemma: "visually impaired",
+    type: "euphemism",
+    domain: "Social Policy",
+    referent: "blind / сліпий",
+    definition: "Медично-інклюзивний евфемізм, що описує стан через відхилення від норми ('impaired') замість прямої номінації. Відображає тенденцію до дестигматизації фізичних особливостей.",
+    context: "Services must be accessible to all users, including those who are visually impaired.",
+    source: "The Guardian",
+    year: "2024",
+    intent: "mitigation",
+    intentLabel: "Пом'якшення",
+    cogModel: "Medical register / disability euphemism"
+  },
+  {
+    lemma: "reproductive healthcare",
+    type: "euphemism",
+    domain: "Social Policy",
+    referent: "abortion / аборт",
+    definition: "Медичний евфемізм, що переводить дискусію про аборт з етичної в медичну площину. Широко використовується ліберальними медіа для нейтралізації морального аспекту.",
+    context: "The legislation was aimed at restricting access to reproductive healthcare services.",
+    source: "The New York Times",
+    year: "2024",
+    intent: "mitigation",
+    intentLabel: "Пом'якшення",
+    cogModel: "Medical reframing / destigmatization"
+  },
+  {
+    lemma: "special needs student",
+    type: "euphemism",
+    domain: "Social Policy",
+    referent: "disabled student / учень з інвалідністю",
+    definition: "Педагогічний евфемізм, що наголошує на особливих потребах дитини замість фізичних або ментальних обмежень. Частково замінений більш точними медичними термінами.",
+    context: "The school developed an individualised programme for special needs students.",
+    source: "The Guardian",
+    year: "2023",
+    intent: "mitigation",
+    intentLabel: "Пом'якшення",
+    cogModel: "Educational euphemism"
+  },
+  {
+    lemma: "scrounger",
+    type: "dysphemism",
+    domain: "Social Policy",
+    referent: "welfare recipient / отримувач соціальної допомоги",
+    definition: "Стигматизуючий дисфемізм британської таблоїдної преси. Звинувачує людей, що отримують держдопомогу, у ледарстві та паразитизмі. Підриває суспільну підтримку соціальних програм.",
+    context: "The tabloid ran a story on benefit scroungers living at taxpayers' expense.",
+    source: "The Guardian",
+    year: "2023",
+    intent: "stigma",
+    intentLabel: "Стигматизація",
+    cogModel: "Moral condemnation / welfare stigma"
+  },
+  {
+    lemma: "benefit cheat",
+    type: "dysphemism",
+    domain: "Social Policy",
+    referent: "social welfare claimant / отримувач допомоги",
+    definition: "Дисфемізм, що апріорі приписує злочинний намір усім отримувачам соціальних пільг. Широко вживається в консервативних медіа для дискредитації системи соціального захисту.",
+    context: "The tabloid's front page claimed to expose benefit cheats in the housing system.",
+    source: "The Economist",
+    year: "2024",
+    intent: "stigma",
+    intentLabel: "Стигматизація",
+    cogModel: "Criminalization metaphor"
+  },
+  {
+    lemma: "snowflake",
+    type: "dysphemism",
+    domain: "Social Policy",
+    referent: "socially conscious youth / соціально свідома молодь",
+    definition: "Дисфемізм-метафора крихкої сніжинки, що маркує захисників прав людини та соціальну молодь як надмірно чутливих і нестійких. Широко поширений у консервативному медіадискурсі.",
+    context: "Conservative commentators dismissed student protesters as snowflakes unable to cope with opposing views.",
+    source: "The Economist",
+    year: "2024",
+    intent: "discredit",
+    intentLabel: "Дискредитація",
+    cogModel: "Fragility metaphor"
+  },
+  {
+    lemma: "paper-pusher",
+    type: "dysphemism",
+    domain: "Social Policy",
+    referent: "office administrator / офісний адміністратор",
+    definition: "Дисфемізм, що зводить значущу адміністративну роботу до механічного та безглуздого переміщення паперів. Знецінює роль управлінського персоналу.",
+    context: "Critics called for fewer paper-pushers and more frontline staff in the public sector.",
+    source: "The Guardian",
+    year: "2023",
+    intent: "discredit",
+    intentLabel: "Дискредитація",
+    cogModel: "Devaluation metaphor"
+  },
+  {
+    lemma: "undocumented migrants",
+    type: "euphemism",
+    domain: "Migration",
+    referent: "illegal immigrants / нелегальні мігранти",
+    definition: "Нейтральний евфемізм, що описує статус мігрантів через відсутність документів, а не через порушення закону. Широко вживається ліберальними медіа для дотримання гідності особи.",
+    context: "The Guardian reported that over 200,000 undocumented migrants entered the country last year.",
+    source: "The Guardian",
+    year: "2024",
+    intent: "mitigation",
+    intentLabel: "Пом'якшення",
+    cogModel: "Legal register / humanizing reframe"
+  },
+  {
+    lemma: "irregular maritime arrival",
+    type: "euphemism",
+    domain: "Migration",
+    referent: "illegal boat migrant / нелегальний мігрант на човні",
+    definition: "Бюрократичний евфемізм австралійської та британської міграційної політики. Приховує людську трагедію за нейтральною адміністративною мовою.",
+    context: "Government statistics counted 8,000 irregular maritime arrivals in the first quarter.",
+    source: "BBC News",
+    year: "2023",
+    intent: "mitigation",
+    intentLabel: "Пом'якшення",
+    cogModel: "Bureaucratic jargon / dehumanization"
+  },
+  {
+    lemma: "asylum seeker",
+    type: "euphemism",
+    domain: "Migration",
+    referent: "refugee / біженець",
+    definition: "Юридично точний, але евфемістично нейтральний термін, що описує людину до розгляду її справи. В медіа часто вживається для уникнення більш емоційно зарядженого 'refugee'.",
+    context: "The camp houses thousands of asylum seekers waiting for their applications to be processed.",
+    source: "The Guardian",
+    year: "2024",
+    intent: "mitigation",
+    intentLabel: "Пом'якшення",
+    cogModel: "Legal register / status-based neutrality"
+  },
+  {
+    lemma: "flood of immigrants",
+    type: "dysphemism",
+    domain: "Migration",
+    referent: "migration / міграція",
+    definition: "Катастрофічна метафора стихійного лиха, що деперсоналізує мігрантів і представляє міграцію як неконтрольовану загрозу. Активно вживається консервативними та правопопулістськими медіа.",
+    context: "The newspaper warned of a flood of immigrants threatening to overwhelm public services.",
+    source: "The Economist",
+    year: "2023",
+    intent: "stigma",
+    intentLabel: "Стигматизація",
+    cogModel: "Natural disaster metaphor / dehumanization"
+  },
+  {
+    lemma: "illegal aliens",
+    type: "dysphemism",
+    domain: "Migration",
+    referent: "undocumented migrants / нелегальні мігранти",
+    definition: "Дисфемізм, що поєднує кримінальну конотацію 'illegal' та відчуження 'alien' (чужорідний). Двічі маргіналізує мігрантів — як злочинців і як чужинців.",
+    context: "The politician vowed to crack down on illegal aliens crossing the southern border.",
+    source: "The New York Times",
+    year: "2024",
+    intent: "stigma",
+    intentLabel: "Стигматизація",
+    cogModel: "Double stigmatization"
+  },
+  {
+    lemma: "swarm",
+    type: "dysphemism",
+    domain: "Migration",
+    referent: "migrants / мігранти",
+    definition: "Ентомологічна метафора (рій комах) повністю дегуманізує мігрантів. Вжита прем'єром Кемеронем у 2015 р. і викликала гостру критику правозахисних організацій.",
+    context: "The prime minister's reference to a swarm of migrants was condemned by human rights groups.",
+    source: "BBC News",
+    year: "2023",
+    intent: "stigma",
+    intentLabel: "Стигматизація",
+    cogModel: "Insect metaphor / total dehumanization"
+  },
+  {
+    lemma: "human tide",
+    type: "dysphemism",
+    domain: "Migration",
+    referent: "migration wave / хвиля міграції",
+    definition: "Метафора природної стихії ('прилив'), що позбавляє мігрантів людських рис та представляє їх як неперсоніфіковану масу. Формує страх перед неконтрольованістю явища.",
+    context: "Authorities struggled to hold back what the paper called a human tide from the south.",
+    source: "The Economist",
+    year: "2024",
+    intent: "stigma",
+    intentLabel: "Стигматизація",
+    cogModel: "Water/natural disaster metaphor"
+  },
+  {
+    lemma: "woke",
+    type: "dysphemism",
+    domain: "Social Policy",
+    referent: "socially progressive / соціально прогресивний",
+    definition: "Семантична інверсія: термін афроамериканської спільноти про обізнаність щодо расизму перетворився в консервативних медіа на дисфемізм для будь-якої ліберальної ініціативи.",
+    context: "Critics accused the university of introducing woke ideology into its curriculum.",
+    source: "The Economist",
+    year: "2024",
+    intent: "discredit",
+    intentLabel: "Дискредитація",
+    cogModel: "Semantic inversion / ideological reappropriation"
+  },
+  {
+    lemma: "pork-barrel politics",
+    type: "dysphemism",
+    domain: "Economy & Finance",
+    referent: "targeted government spending / цільові держвидатки",
+    definition: "Метафора бочки зі свининою (символ жадібності) для позначення держфінансування локальних проєктів з метою купити підтримку виборців. Підкреслює корупційний та безпринципний характер таких рішень.",
+    context: "Opposition MPs accused the budget of being full of pork-barrel politics ahead of the election.",
+    source: "The Economist",
+    year: "2023",
+    intent: "discredit",
+    intentLabel: "Дискредитація",
+    cogModel: "Food metaphor / corruption imagery"
+  },
+  {
+    lemma: "passing away",
+    type: "euphemism",
+    domain: "Social Policy",
+    referent: "death / смерть",
+    definition: "Класичний евфемізм смерті через метафору переходу чи руху. Одна з найстійкіших евфемістичних форм, що вживається в медіа для тактовного повідомлення про загибель людини.",
+    context: "The hospital announced the passing away of the prominent scientist early this morning.",
+    source: "The New York Times",
+    year: "2023",
+    intent: "mitigation",
+    intentLabel: "Пом'якшення",
+    cogModel: "Movement metaphor / death taboo"
+  },
+  {
+    lemma: "greenwashing",
+    type: "dysphemism",
+    domain: "Economy & Finance",
+    referent: "environmental PR / екологічний PR",
+    definition: "Неологізм-дисфемізм за аналогією до 'whitewashing'. Викриває компанії, що лише імітують екологічну відповідальність для маркетингових цілей без реальних змін.",
+    context: "Environmental activists accused the corporation of greenwashing with its new sustainability report.",
+    source: "The Guardian",
+    year: "2024",
+    intent: "discredit",
+    intentLabel: "Дискредитація",
+    cogModel: "Neologism / compound dysphemism"
+  },
+  {
+    lemma: "spin doctor",
+    type: "dysphemism",
+    domain: "Social Policy",
+    referent: "political advisor / політичний радник",
+    definition: "Метафора 'spin' (крутіння, обертання = маніпуляція інформацією) у поєднанні з 'doctor' (лікар = той, хто 'лікує' реальність). Підкреслює маніпулятивну природу PR-діяльності.",
+    context: "The prime minister's spin doctors worked overtime to manage the fallout from the scandal.",
+    source: "The Guardian",
+    year: "2023",
+    intent: "discredit",
+    intentLabel: "Дискредитація",
+    cogModel: "Medical metaphor / manipulation imagery"
+  },
+  // --- NEW ENTRIES ---
+  {lemma:"civilian casualties",type:"euphemism",domain:"Military & Conflict",referent:"civilians killed / вбиті цивільні",definition:"Офіційний термін НАТО та англомовних ЗМІ, що позначає загибель мирних жителів у ході бойових операцій. Абстрактне слово 'casualties' (втрати) знижує емоційний вплив факту смерті.",context:"The Pentagon reported civilian casualties as a result of the airstrike near the market district.",source:"BBC News",year:"2024",intent:"desensitize",intentLabel:"Десенсибілізація",cogModel:"Military abstraction"},
+  {lemma:"force protection",type:"euphemism",domain:"Military & Conflict",referent:"self-defense / самозахист військ",definition:"Бюрократичний військовий термін для обґрунтування наступальних дій як захисних заходів. Переводить агресивні операції в категорію оборонних.",context:"The commander cited force protection concerns when ordering the strike on the compound.",source:"The New York Times",year:"2024",intent:"legitimize",intentLabel:"Легітимізація",cogModel:"Defensive reframing"},
+  {lemma:"friendly fire",type:"euphemism",domain:"Military & Conflict",referent:"accidental killing of own troops / випадкове вбивство своїх",definition:"Оксиморон: прикметник 'friendly' (дружній) поєднується з 'fire' (вогонь/стрілянина). Пом'якшує трагедію випадкового вбивства власних солдатів.",context:"The investigation confirmed the soldiers died as a result of friendly fire during the night operation.",source:"BBC News",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Oxymoron / euphemistic contradiction"},
+  {lemma:"shock and awe",type:"euphemism",domain:"Military & Conflict",referent:"massive bombardment / масовані бомбардування",definition:"Доктринальний термін армії США для позначення масованих авіаударів. Поетична фраза приховує масштаб руйнувань і жертв за образом сили та вражаючого видовища.",context:"The campaign began with what military officials described as a shock and awe bombardment of key installations.",source:"The Guardian",year:"2023",intent:"desensitize",intentLabel:"Десенсибілізація",cogModel:"Spectacle metaphor"},
+  {lemma:"peacekeeping operation",type:"euphemism",domain:"Military & Conflict",referent:"military intervention / військове втручання",definition:"Евфемізм міжнародного права, що представляє збройне втручання як гуманітарну місію. Слово 'peace' (мир) нейтралізує мілітаристські конотації.",context:"The UN authorized a peacekeeping operation in the conflict zone to protect civilians.",source:"BBC News",year:"2024",intent:"legitimize",intentLabel:"Легітимізація",cogModel:"Humanitarian reframing"},
+  {lemma:"special military operation",type:"euphemism",domain:"Military & Conflict",referent:"war / invasion / війна, вторгнення",definition:"Офіційний евфемізм, що замінює пряме слово 'war' (війна) для уникнення юридичних та дипломатичних наслідків офіційного оголошення війни. Слово 'special' додає семантику обмеженості та легітимності.",context:"State media described the cross-border incursion as a special military operation, not a war.",source:"The Economist",year:"2024",intent:"legitimize",intentLabel:"Легітимізація",cogModel:"Orwellian doublespeak"},
+  {lemma:"targeted killing",type:"euphemism",domain:"Military & Conflict",referent:"assassination / вбивство",definition:"Юридично-технічний термін для позначення навмисного вбивства конкретних осіб. Слово 'targeted' (цільовий) надає їм видимості виправданого та точного заходу.",context:"The administration defended the use of targeted killings as a counterterrorism strategy.",source:"The New York Times",year:"2023",intent:"legitimize",intentLabel:"Легітимізація",cogModel:"Legal register / precision framing"},
+  {lemma:"enhanced security measures",type:"euphemism",domain:"Military & Conflict",referent:"mass surveillance / масове стеження",definition:"Бюрократичний евфемізм, що приховує розширення поліцейських і розвідувальних повноважень під риторикою безпеки. 'Enhanced' імплікує покращення, а не обмеження прав.",context:"The government announced enhanced security measures in response to the threat assessment.",source:"BBC News",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Security rhetoric"},
+  {lemma:"population transfer",type:"euphemism",domain:"Military & Conflict",referent:"ethnic expulsion / етнічне виселення",definition:"Геополітичний евфемізм, що перетворює примусове виселення людей за етнічними ознаками на нейтральний адміністративний процес 'переміщення населення'.",context:"Historians noted that what officials called a population transfer was in fact a forced displacement.",source:"The Guardian",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Administrative neutralization"},
+  {lemma:"non-lethal weapons",type:"euphemism",domain:"Military & Conflict",referent:"crowd control weapons / зброя для придушення натовпу",definition:"Офіційний евфемізм для зброї (газ, гумові кулі, водомети), що може спричинити травми та смерть. Префікс 'non-lethal' (нелетальна) применшує реальну небезпечність.",context:"Police used non-lethal weapons to disperse the protesters gathered near the parliament building.",source:"BBC News",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Negation euphemism"},
+  {lemma:"kinetic action",type:"euphemism",domain:"Military & Conflict",referent:"military attack / військовий напад",definition:"Технократичний евфемізм із фізики, де 'kinetic' позначає рух та енергію. Повністю деантропологізує збройне насильство, перетворюючи його на фізичний процес.",context:"The briefing referred to the overnight kinetic action against the militant positions.",source:"The Economist",year:"2024",intent:"desensitize",intentLabel:"Десенсибілізація",cogModel:"Physics metaphor / technocratic register"},
+  {lemma:"attrition strategy",type:"euphemism",domain:"Military & Conflict",referent:"prolonged killing / затяжне знищення",definition:"Військово-стратегічний термін, що описує затяжну війну на виснаження людських ресурсів супротивника. Медична метафора 'attrition' (стирання) приховує навмисне вбивство.",context:"Analysts described the campaign as an attrition strategy aimed at exhausting the enemy's forces.",source:"The New York Times",year:"2023",intent:"desensitize",intentLabel:"Десенсибілізація",cogModel:"Mechanical wear metaphor"},
+  {lemma:"detainee",type:"euphemism",domain:"Military & Conflict",referent:"prisoner / в'язень",definition:"Юридичний евфемізм, що позначає ув'язнену особу без звичних правових гарантій. Використовувався в контексті Гуантанамо, щоб уникнути юрисдикції Женевської конвенції.",context:"Hundreds of detainees remained at the facility with no formal charges filed against them.",source:"The Guardian",year:"2024",intent:"legitimize",intentLabel:"Легітимізація",cogModel:"Legal register / rights avoidance"},
+  {lemma:"zone of operations",type:"euphemism",domain:"Military & Conflict",referent:"war zone / зона бойових дій",definition:"Технічний термін, що замінює емоційно навантажене 'war zone' на нейтральне позначення географічної зони. Знімає конотації жаху та небезпеки.",context:"Aid workers were warned not to enter the zone of operations without military clearance.",source:"BBC News",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Geographic abstraction"},
+  {lemma:"liberation",type:"euphemism",domain:"Military & Conflict",referent:"occupation / окупація",definition:"Ідеологічний евфемізм із позитивними конотаціями свободи. Один і той самий акт збройного захоплення залежно від позиції медіа може бути 'liberation' або 'invasion'.",context:"The government described the military advance as a liberation of territories held by separatists.",source:"The Economist",year:"2024",intent:"legitimize",intentLabel:"Легітимізація",cogModel:"Ideological reframing"},
+  {lemma:"strategic withdrawal",type:"euphemism",domain:"Military & Conflict",referent:"retreat / відступ",definition:"Військовий евфемізм, що перетворює ганебний відступ на заплановану тактичну маневровість. Слово 'strategic' надає відходу образу обдуманого рішення, а не поразки.",context:"Commanders described the pullback as a strategic withdrawal to more defensible positions.",source:"The Guardian",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Strategic reframing"},
+  {lemma:"engagement rules",type:"euphemism",domain:"Military & Conflict",referent:"orders to shoot / наказ відкривати вогонь",definition:"Юридично-бюрократичний термін, що описує умови застосування летальної сили. Слово 'engagement' (взаємодія) нейтралізує факт узаконеного вбивства.",context:"Soldiers fired after the engagement rules were relaxed in the high-risk perimeter.",source:"The New York Times",year:"2024",intent:"desensitize",intentLabel:"Десенсибілізація",cogModel:"Legal euphemism"},
+  {lemma:"security assistance",type:"euphemism",domain:"Military & Conflict",referent:"arms supply / постачання зброї",definition:"Дипломатичний евфемізм для позначення передачі зброї іноземним державам. 'Assistance' (допомога) маскує пряме фінансування збройного конфлікту.",context:"The White House approved a new package of security assistance for the allied nation.",source:"BBC News",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Diplomatic register"},
+  {lemma:"enemy combatant",type:"euphemism",domain:"Military & Conflict",referent:"prisoner of war / військовополонений",definition:"Правовий евфемізм, введений адміністрацією Буша для позначення ув'язнених, яких виключили з-під дії Женевських конвенцій. Дозволяє уникнути обов'язкових правових гарантій.",context:"The court ruled that the prisoner should not be classified as an enemy combatant.",source:"The New York Times",year:"2023",intent:"legitimize",intentLabel:"Легітимізація",cogModel:"Legal redefinition"},
+  {lemma:"carpet bombing",type:"dysphemism",domain:"Military & Conflict",referent:"aerial bombardment / авіаційне бомбардування",definition:"Метафора килима (carpet) підкреслює тотальний і невибірковий характер бомбардувань. Дисфемізм, що вживається критиками для засудження масованих авіаударів по населених пунктах.",context:"Human rights groups condemned the carpet bombing of civilian areas as a war crime.",source:"The Guardian",year:"2023",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Spatial saturation metaphor"},
+  {lemma:"killing machine",type:"dysphemism",domain:"Military & Conflict",referent:"military unit / військовий підрозділ",definition:"Механічна дегуманізуюча метафора, що прирівнює збройні сили до бездушного механізму смерті. Позбавляє солдатів будь-якої особистої ідентичності та моральної відповідальності.",context:"Critics labelled the special forces unit a killing machine with no accountability.",source:"The Guardian",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Mechanical dehumanization"},
+  {lemma:"hired guns",type:"dysphemism",domain:"Military & Conflict",referent:"mercenaries / найманці",definition:"Метафора 'рушниць на продаж' підкреслює моральну деградацію приватних військових корпорацій. Знецінює їхню діяльність до рівня банального комерційного вбивства.",context:"The report exposed the use of hired guns from private security firms in the conflict zone.",source:"The Economist",year:"2023",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Commercial transaction metaphor"},
+  {lemma:"jackboots",type:"dysphemism",domain:"Military & Conflict",referent:"authoritarian military / авторитарна армія",definition:"Метонімічна метафора: чоботи гестапо як символ нацистської військової жорстокості. Вживається для порівняння сучасних сил з нацистами та делегітимізації будь-яких їхніх дій.",context:"Critics accused the occupying forces of ruling with jackboots and intimidation.",source:"The Guardian",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Historical Nazi metaphor"},
+  {lemma:"puppet regime",type:"dysphemism",domain:"Military & Conflict",referent:"allied government / союзний уряд",definition:"Метафора маріонетки підкреслює повну залежність уряду від зовнішніх сил. Позбавляє його будь-якої легітимності та суверенності у сприйнятті читача.",context:"Opposition leaders denounced the transitional authority as a puppet regime installed by foreign powers.",source:"The New York Times",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Marionette metaphor"},
+  {lemma:"slaughter",type:"dysphemism",domain:"Military & Conflict",referent:"military operation / військова операція",definition:"Лексема з сільськогосподарської сфери (забій худоби) у повній мірі передає жорстокість і безглуздість масових вбивств. Позбавляє військових будь-якого героїчного ореолу.",context:"Survivor accounts described what the army called a clearing operation as a slaughter of civilians.",source:"The Guardian",year:"2023",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Abattoir metaphor"},
+  {lemma:"aggressor",type:"dysphemism",domain:"Military & Conflict",referent:"party to a conflict / сторона конфлікту",definition:"Юридично-моральний ярлик, що однозначно покладає провину за розв'язання конфлікту. У медіа вживається для миттєвого формування негативного ставлення до однієї зі сторін.",context:"Western nations labelled the invading country an aggressor and imposed sweeping sanctions.",source:"BBC News",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Legal moral labelling"},
+  {lemma:"blood money",type:"dysphemism",domain:"Military & Conflict",referent:"military contract / військовий контракт",definition:"Метафора 'крові' в поєднанні з грошима підкреслює аморальний характер збагачення за рахунок збройних конфліктів. Стигматизує оборонних підрядників та лобістів.",context:"Activists described the arms deal as blood money that prolonged the suffering of civilians.",source:"The Guardian",year:"2023",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Moral contamination metaphor"},
+  {lemma:"scorched earth",type:"dysphemism",domain:"Military & Conflict",referent:"military destruction / військові руйнування",definition:"Тактична метафора тотального знищення, що асоціюється з варварськими методами ведення війни. Підкреслює навмисність і системний характер руйнувань.",context:"Human rights observers documented a scorched earth campaign that left entire villages in ashes.",source:"The Economist",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Destruction metaphor"},
+  {lemma:"cannon fodder",type:"dysphemism",domain:"Military & Conflict",referent:"soldiers / солдати",definition:"Жорстокий дисфемізм, що порівнює солдатів із гарматним м'ясом — безцінним матеріалом для механізму бойових дій. Засуджує байдужість командування до людських жертв.",context:"Veterans' groups condemned the general's strategy as sending troops to be used as cannon fodder.",source:"The Guardian",year:"2023",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Dehumanizing consumption metaphor"},
+  {lemma:"war profiteers",type:"dysphemism",domain:"Military & Conflict",referent:"defense contractors / оборонні підрядники",definition:"Моральна стигма для компаній, що наживаються на збройних конфліктах. Підкреслює паразитичний характер прибутків, отриманих за рахунок людських смертей.",context:"Protesters rallied outside the conference, calling the attendees war profiteers and arms dealers.",source:"The Guardian",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Moral condemnation"},
+  {lemma:"thugs in uniform",type:"dysphemism",domain:"Military & Conflict",referent:"security forces / силові структури",definition:"Подвійна стигматизація: 'thug' (бандит) + 'uniform' (форма). Форма, що мала б символізувати закон і порядок, стає лише маскуванням для злочинців.",context:"The statement described the arresting officers as thugs in uniform with no respect for human rights.",source:"The Guardian",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Double stigmatization"},
+  {lemma:"human shields",type:"dysphemism",domain:"Military & Conflict",referent:"civilian presence / присутність мирних жителів",definition:"Військово-пропагандистський ярлик, що звинувачує супротивника у використанні цивільних для захисту. Переносить моральну відповідальність за жертви на ворожу сторону.",context:"Officials claimed the enemy was using the hospital as a base, hiding behind human shields.",source:"The New York Times",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Moral blame transfer"},
+  {lemma:"quagmire",type:"dysphemism",domain:"Military & Conflict",referent:"military stalemate / військовий глухий кут",definition:"Метафора трясовини: безвихідна ситуація, де будь-який рух лише поглиблює занурення. Активно вживається у журналістиці для характеристики безперспективних військових операцій.",context:"Critics warned that the military deployment was turning into another foreign policy quagmire.",source:"The Economist",year:"2023",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Swamp / entrapment metaphor"},
+  {lemma:"quantitative easing",type:"euphemism",domain:"Economy & Finance",referent:"money printing / друкування грошей",definition:"Монетарний евфемізм центральних банків для позначення емісії грошей шляхом скупки активів. Технічна мова приховує інфляційні ризики за нейтральним економічним терміном.",context:"The central bank announced a new round of quantitative easing to stimulate the slowing economy.",source:"The Economist",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Technical jargon / abstraction"},
+  {lemma:"austerity measures",type:"euphemism",domain:"Economy & Finance",referent:"budget cuts / скорочення бюджету",definition:"Грецький термін 'austerity' (суворість, стриманість) надає жорстким урядовим скороченням видатків на соціальні програми образу раціональної бережливості.",context:"The government introduced a package of austerity measures that included cuts to public services.",source:"The Guardian",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Moral virtue framing"},
+  {lemma:"haircut",type:"euphemism",domain:"Economy & Finance",referent:"debt write-off / списання боргу",definition:"Метафора стрижки у фінансовому контексті означає часткове або повне списання боргу кредиторами. Тривіалізує серйозні фінансові збитки, перетворюючи їх на косметичну процедуру.",context:"Bondholders were asked to accept a haircut of up to 40 percent on their Greek debt holdings.",source:"The Economist",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Cosmetic procedure metaphor"},
+  {lemma:"fiscal consolidation",type:"euphemism",domain:"Economy & Finance",referent:"government spending cuts / скорочення держвидатків",definition:"Бюрократичний евфемізм МВФ та Світового банку для непопулярного скорочення державних витрат. 'Consolidation' (консолідація) передає образ зміцнення, а не руйнування.",context:"The IMF report called for fiscal consolidation to bring the deficit under control.",source:"The Economist",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Strengthening metaphor"},
+  {lemma:"legacy costs",type:"euphemism",domain:"Economy & Finance",referent:"pension liabilities / пенсійні зобов'язання",definition:"Корпоративний евфемізм для позначення фінансових зобов'язань компанії перед пенсіонерами. 'Legacy' (спадщина) надає обтяжливим витратам образу почесного надбання минулого.",context:"The automaker blamed legacy costs for its failure to compete with newer, more agile rivals.",source:"The New York Times",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Heritage framing"},
+  {lemma:"soft landing",type:"euphemism",domain:"Economy & Finance",referent:"economic slowdown / уповільнення економіки",definition:"Авіаційна метафора для позначення уповільнення економіки без рецесії. Передає образ контрольованого та безпечного приземлення, що знижує тривогу інвесторів.",context:"The Fed governor expressed confidence in achieving a soft landing despite rising interest rates.",source:"The Economist",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Aviation metaphor"},
+  {lemma:"workforce optimization",type:"euphemism",domain:"Economy & Finance",referent:"mass layoffs / масові звільнення",definition:"Неологізм HR-управління, що перетворює скорочення штатів на технічний процес 'оптимізації'. Знімає з керівництва моральну відповідальність за знищення робочих місць.",context:"The tech firm announced workforce optimization that would affect 8,000 positions globally.",source:"The New York Times",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Technical optimization jargon"},
+  {lemma:"negative equity",type:"euphemism",domain:"Economy & Finance",referent:"mortgage debt exceeding home value / борг більший за вартість майна",definition:"Фінансовий евфемізм для ситуації, коли заборгованість за іпотекою перевищує ринкову вартість нерухомості. 'Equity' (справедливість, капітал) надає катастрофічній ситуації технічне звучання.",context:"Thousands of homeowners found themselves in negative equity after the property market collapsed.",source:"The Guardian",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Financial abstraction"},
+  {lemma:"underwater",type:"euphemism",domain:"Economy & Finance",referent:"indebted beyond assets / надмірна заборгованість",definition:"Метафора занурення під воду описує ситуацію, коли борги перевищують активи. Фізична метафора допомагає пом'якшити трагізм фінансового краху домогосподарств.",context:"Economists estimated that 20 percent of mortgage holders were underwater at the height of the crisis.",source:"The Economist",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Drowning metaphor"},
+  {lemma:"strategic investment",type:"euphemism",domain:"Economy & Finance",referent:"government subsidy / держдотація",definition:"Корпоративно-урядовий евфемізм для позначення державних дотацій підприємствам. 'Strategic investment' надає прямому субсидуванню образу далекоглядного ринкового рішення.",context:"The minister described the bailout as a strategic investment in the future of the industry.",source:"The Economist",year:"2024",intent:"legitimize",intentLabel:"Легітимізація",cogModel:"Investment reframing"},
+  {lemma:"flexible pricing",type:"euphemism",domain:"Economy & Finance",referent:"price increase / підвищення цін",definition:"Маркетинговий евфемізм роздрібної торгівлі та авіакомпаній, що описує динамічне підвищення цін як ринкову гнучкість. Споживач відчуває своє безсилля перед 'адаптивністю' ринку.",context:"The airline defended its surge pricing as flexible pricing that reflects real-time demand.",source:"The New York Times",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Market flexibility rhetoric"},
+  {lemma:"efficiency savings",type:"euphemism",domain:"Economy & Finance",referent:"budget cuts / скорочення бюджету",definition:"Управлінський евфемізм для скорочення фінансування, що позиціонується як підвищення ефективності. Приховує фактичне погіршення якості послуг за риторикою раціоналізації.",context:"The health authority announced efficiency savings that critics warned would lead to ward closures.",source:"BBC News",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Efficiency reframing"},
+  {lemma:"credit event",type:"euphemism",domain:"Economy & Finance",referent:"default / дефолт",definition:"Технічний евфемізм рейтингових агентств і фінансових регуляторів для уникнення слова 'default' (дефолт). Нейтральне 'event' (подія) заспокоює паніку інвесторів.",context:"The derivatives market was triggered after regulators declared it a credit event.",source:"The Economist",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Technical euphemism / panic prevention"},
+  {lemma:"token economy",type:"euphemism",domain:"Economy & Finance",referent:"cryptocurrency speculation / криптовалютна спекуляція",definition:"Індустріальний евфемізм криптовалютної сфери, що представляє спекулятивні активи як функціональні 'токени' повноцінної економіки. Легітимізує нерегульовані ринки.",context:"Proponents argued that the token economy would democratize access to financial services.",source:"The Economist",year:"2024",intent:"legitimize",intentLabel:"Легітимізація",cogModel:"Economic legitimization jargon"},
+  {lemma:"wealth creators",type:"euphemism",domain:"Economy & Finance",referent:"wealthy elite / заможна еліта",definition:"Ідеологічний евфемізм неоліберального дискурсу, що представляє мільярдерів як творців загального добробуту. Легітимізує надмірні прибутки через риторику 'творення'.",context:"The chancellor defended low capital gains tax as necessary to support wealth creators.",source:"The Economist",year:"2023",intent:"legitimize",intentLabel:"Легітимізація",cogModel:"Neoliberal ideological framing"},
+  {lemma:"toxic assets",type:"dysphemism",domain:"Economy & Finance",referent:"bad debt / проблемні борги",definition:"Хімічна метафора 'токсичних' активів підсилює відчуття небезпеки та зараження фінансової системи. Активно вживалася під час кризи 2008 року для позначення безнадійних іпотечних облігацій.",context:"Banks were left holding billions in toxic assets after the subprime mortgage market collapsed.",source:"The Guardian",year:"2023",intent:"stigma",intentLabel:"Стигматизація",cogModel:"Poison / contamination metaphor"},
+  {lemma:"vulture funds",type:"dysphemism",domain:"Economy & Finance",referent:"distressed debt investors / інвестори у проблемні борги",definition:"Орнітологічна метафора стерв'ятників (vulture), що живляться падаллю. Стигматизує хедж-фонди, які скуповують дефолтні борги країн, що розвиваються, і наполягають на повному погашенні.",context:"Argentina accused vulture funds of sabotaging its debt restructuring efforts.",source:"The Economist",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Carrion bird metaphor"},
+  {lemma:"predatory lending",type:"dysphemism",domain:"Economy & Finance",referent:"high-interest loans / кредити з високими відсотками",definition:"Тваринна метафора хижака (predator) підкреслює агресивний та аморальний характер кредитних практик, спрямованих на вразливих позичальників.",context:"The report criticized banks for predatory lending practices targeting low-income communities.",source:"The New York Times",year:"2023",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Predator-prey metaphor"},
+  {lemma:"race to the bottom",type:"dysphemism",domain:"Economy & Finance",referent:"tax competition / податкова конкуренція",definition:"Спортивна метафора, що описує деструктивну конкуренцію між країнами в зниженні податків. Підкреслює саморуйнівний характер глобальної ринкової дерегуляції.",context:"Critics warned that the new tax policy would trigger a race to the bottom on corporate taxation.",source:"The Guardian",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Competition metaphor / downward spiral"},
+  {lemma:"casino capitalism",type:"dysphemism",domain:"Economy & Finance",referent:"financial speculation / фінансові спекуляції",definition:"Метафора казино підкреслює азартний та безвідповідальний характер сучасного фінансового ринку. Вказує на відрив фінансового сектора від реальної економіки.",context:"The professor described the derivatives market as casino capitalism with no real underlying value.",source:"The Guardian",year:"2023",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Gambling metaphor"},
+  {lemma:"economic hitmen",type:"dysphemism",domain:"Economy & Finance",referent:"IMF advisors / радники МВФ",definition:"Кримінальна метафора 'кілера', що описує консультантів міжнародних фінансових організацій як знарядь економічної колонізації. Вживається у критичному журналізмі та лівих медіа.",context:"The documentary portrayed IMF advisers as economic hitmen serving corporate interests.",source:"The Guardian",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Criminal metaphor"},
+  {lemma:"debt trap",type:"dysphemism",domain:"Economy & Finance",referent:"development loans / кредити на розвиток",definition:"Метафора пастки підкреслює навмисне створення кредитної залежності. Вживається для критики китайської інфраструктурної дипломатики або МВФ-програм.",context:"Critics accused the lender of engaging in debt trap diplomacy with vulnerable developing nations.",source:"The Economist",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Trap metaphor"},
+  {lemma:"profiteering",type:"dysphemism",domain:"Economy & Finance",referent:"profit-making / отримання прибутку",definition:"Моральна стигма для надмірних прибутків у кризових умовах. Особливо активно вживається щодо фармацевтичних компаній або постачальників у воєнний час.",context:"Campaigners accused energy companies of profiteering while ordinary people struggled with bills.",source:"The Guardian",year:"2023",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Moral condemnation"},
+  {lemma:"persons experiencing homelessness",type:"euphemism",domain:"Social Policy",referent:"homeless people / безпритульні",definition:"Інклюзивний евфемізм руху за права бездомних, що підкреслює тимчасовість ситуації, а не постійний статус особи. Замінює 'homeless' на опис обставин, а не ідентичності.",context:"The city launched an initiative to provide support for persons experiencing homelessness downtown.",source:"The New York Times",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Person-first language"},
+  {lemma:"substance use disorder",type:"euphemism",domain:"Social Policy",referent:"addiction / наркотична залежність",definition:"Клінічний евфемізм замість стигматизованого 'addiction' (залежність). Переводить проблему наркотиків із моральної площини (слабкість характеру) в медичну (хвороба).",context:"The new policy focused on treating substance use disorder rather than criminalising drug users.",source:"The Guardian",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Medical destigmatization"},
+  {lemma:"involuntary career break",type:"euphemism",domain:"Social Policy",referent:"unemployment / безробіття",definition:"Корпоративний евфемізм, що перетворює примусове звільнення на добровільну відпустку від кар'єри. 'Break' (перерва) мінімізує соціальну та психологічну травму втрати роботи.",context:"The career counsellor suggested the client reframe his redundancy as an involuntary career break.",source:"The Economist",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Voluntary vacation framing"},
+  {lemma:"differently abled",type:"euphemism",domain:"Social Policy",referent:"disabled / людина з інвалідністю",definition:"Радикальний інклюзивний евфемізм, що акцентує на альтернативних можливостях людини замість обмежень. Активно просувається у ліберальних медіа для повної дестигматизації.",context:"The campaign aimed to portray differently abled athletes as equally capable competitors.",source:"The Guardian",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Alternative ability framing"},
+  {lemma:"senior citizens",type:"euphemism",domain:"Social Policy",referent:"old people / літні люди",definition:"Соціально-адміністративний евфемізм для позначення людей похилого віку. 'Senior' (старший) + 'citizen' (громадянин) надає їм образ поважних членів суспільства.",context:"The government announced new benefits for senior citizens affected by the rising cost of living.",source:"BBC News",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Status elevation"},
+  {lemma:"low-income bracket",type:"euphemism",domain:"Social Policy",referent:"poverty / бідність",definition:"Статистично-адміністративний евфемізм, що переводить бідність у категорію нейтральної фінансової класифікації. 'Bracket' (дужка, категорія) позбавляє проблему людського виміру.",context:"The study found that families in the low-income bracket faced the steepest rise in energy costs.",source:"The New York Times",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Statistical abstraction"},
+  {lemma:"socio-economic disadvantage",type:"euphemism",domain:"Social Policy",referent:"poverty / бідність",definition:"Академічний евфемізм соціальних наук, що перетворює бідність на нейтральний дескриптивний термін. Уникає моральних конотацій і заклику до негайних дій.",context:"The commission identified socio-economic disadvantage as a leading factor in educational inequality.",source:"The Economist",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Academic euphemism"},
+  {lemma:"underprivileged",type:"euphemism",domain:"Social Policy",referent:"poor / бідний",definition:"Евфемізм, що описує бідність через відсутність привілеїв, а не матеріальну нестачу. Перетворює системну нерівність на питання розподілу можливостей.",context:"The foundation offered grants to support underprivileged students in accessing higher education.",source:"The Guardian",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Privilege-deficit framing"},
+  {lemma:"pro-choice",type:"euphemism",domain:"Social Policy",referent:"pro-abortion / за право на аборт",definition:"Ідеологічний евфемізм ліберального дискурсу, що акцентує не на аборті, а на праві вибору жінки. Переводить дискусію з медично-етичної площини у правозахисну.",context:"The pro-choice lobby organised a major rally after the Supreme Court ruling on reproductive rights.",source:"The New York Times",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Rights-based reframing"},
+  {lemma:"pro-life",type:"euphemism",domain:"Social Policy",referent:"anti-abortion / проти аборту",definition:"Ідеологічний евфемізм консервативного дискурсу, що акцентує не на обмеженні прав жінок, а на захисті 'жизті'. Надає забороні аборту образу гуманітарної місії.",context:"Pro-life activists gathered outside clinics to protest the state's liberal abortion laws.",source:"BBC News",year:"2024",intent:"legitimize",intentLabel:"Легітимізація",cogModel:"Life-affirming reframing"},
+  {lemma:"positive discrimination",type:"euphemism",domain:"Social Policy",referent:"affirmative action / позитивна дискримінація",definition:"Оксиморон-евфемізм для програм підтримки меншин. 'Positive' (позитивна) нейтралізує негативну конотацію 'discrimination' (дискримінація), але сама по собі не позбавлена суперечностей.",context:"The party proposed a form of positive discrimination to address gender inequality in boardrooms.",source:"The Economist",year:"2024",intent:"legitimize",intentLabel:"Легітимізація",cogModel:"Oxymoron reframing"},
+  {lemma:"economically inactive",type:"euphemism",domain:"Social Policy",referent:"unemployed / безробітний",definition:"Адміністративно-статистичний евфемізм для осіб, що не беруть участі в ринку праці. Переводить соціальну проблему безробіття у нейтральний опис ринкового стану.",context:"Official figures showed a rise in the number of economically inactive people of working age.",source:"The Economist",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Statistical register"},
+  {lemma:"restorative justice",type:"euphemism",domain:"Social Policy",referent:"criminal rehabilitation / реабілітація злочинців",definition:"Юридичний евфемізм для альтернативного правосуддя, що акцентує на відновленні, а не на покаранні. Пом'якшує реакцію суспільства на злочини, переводячи її з каральної в терапевтичну.",context:"The judge recommended restorative justice rather than a prison sentence for the first-time offender.",source:"The Guardian",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Healing metaphor"},
+  {lemma:"care in the community",type:"euphemism",domain:"Social Policy",referent:"deinstitutionalization / деінституціоналізація",definition:"Соціально-медичний евфемізм для скорочення психіатричних лікарень та переведення пацієнтів у суспільство. Позитивне слово 'care' (турбота) прикриває скорочення фінансування.",context:"Critics argued that care in the community was an excuse to close psychiatric hospitals.",source:"The Guardian",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Community care rhetoric"},
+  {lemma:"sanitation worker",type:"euphemism",domain:"Social Policy",referent:"garbage man / сміттяр",definition:"Інклюзивний евфемізм, що замінює зневажливе 'garbage man' (сміттяр) на поважну професійну назву. Підвищує соціальний статус і гідність робочої спеціальності.",context:"The city honoured its sanitation workers for maintaining essential services during the pandemic.",source:"The New York Times",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Professional dignity elevation"},
+  {lemma:"welfare parasite",type:"dysphemism",domain:"Social Policy",referent:"benefits claimant / отримувач соціальної допомоги",definition:"Біологічна метафора паразиту підкреслює сприйнятий суспільством безвідповідальний і паразитичний характер отримання держдопомоги. Крайня форма стигматизації вразливих груп.",context:"The columnist used the term welfare parasite to describe those living on long-term benefits.",source:"The Economist",year:"2023",intent:"stigma",intentLabel:"Стигматизація",cogModel:"Biological parasite metaphor"},
+  {lemma:"nanny state",type:"dysphemism",domain:"Social Policy",referent:"welfare state / соціальна держава",definition:"Пейоративна метафора для держави, що надмірно контролює особисте життя громадян. Порівняння з нянею (nanny) підкреслює патерналістський і принизливий характер державних програм.",context:"Libertarian commentators dismissed the new sugar tax as another example of the nanny state.",source:"The Economist",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Paternalism metaphor"},
+  {lemma:"do-gooder",type:"dysphemism",domain:"Social Policy",referent:"social activist / соціальний активіст",definition:"Іронічний дисфемізм для людей, що активно займаються соціальними проблемами. Підкреслює наївність і самовдоволення активістів, які не розуміють реального світу.",context:"Conservative commentators dismissed the charity founders as out-of-touch do-gooders.",source:"The Economist",year:"2023",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Ironic deprecation"},
+  {lemma:"bleeding heart",type:"dysphemism",domain:"Social Policy",referent:"liberal / ліберал",definition:"Метафора надмірно м'якого серця, що кровоточить від надмірного співчуття. У консервативному дискурсі позначає людей, що захищають соціальні права з наївним ідеалізмом.",context:"Critics called the new prison reform proposal a bleeding heart policy that ignored crime victims.",source:"The Economist",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Sentimental weakness metaphor"},
+  {lemma:"political correctness gone mad",type:"dysphemism",domain:"Social Policy",referent:"inclusive language policy / інклюзивна мовна політика",definition:"Гіперболічна фраза для дискредитації будь-якої інклюзивної ініціативи. Слово 'mad' (божевільний) маргіналізує прогресивні норми як патологічне явище.",context:"The tabloid headline declared the council's gender-neutral forms as political correctness gone mad.",source:"The Economist",year:"2023",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Hyperbolic stigma"},
+  {lemma:"chavs",type:"dysphemism",domain:"Social Policy",referent:"working class / робітничий клас",definition:"Британський соціальний дисфемізм для позначення молоді з робітничого класу, що асоціюється з низьким рівнем освіти та культури. Класовий ярлик, що стигматизує цілий соціальний прошарок.",context:"The feature accused the show of exploiting its working-class subjects by portraying them as chavs.",source:"The Guardian",year:"2024",intent:"stigma",intentLabel:"Стигматизація",cogModel:"Class-based stigma"},
+  {lemma:"welfare queen",type:"dysphemism",domain:"Social Policy",referent:"single mother on benefits / мати-одиначка на соціальній допомозі",definition:"Расово та гендерно забарвлений дисфемізм американської консервативної преси, що стигматизує бідних жінок, які отримують соціальну допомогу, як таких, що зловживають системою.",context:"Academics criticised the welfare queen narrative for disproportionately targeting Black single mothers.",source:"The New York Times",year:"2023",intent:"stigma",intentLabel:"Стигматизація",cogModel:"Racial and gender stigma"},
+  {lemma:"eco-terrorism",type:"dysphemism",domain:"Social Policy",referent:"environmental protest / екологічний протест",definition:"Кримінальний ярлик для прирівнювання екологічного активізму до тероризму. Легалізує репресії проти кліматичних активістів, маргіналізуючи їх як загрозу суспільству.",context:"The energy company labelled activists blockading its pipeline as eco-terrorists.",source:"The Economist",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Criminalization metaphor"},
+  {lemma:"social justice warrior",type:"dysphemism",domain:"Social Policy",referent:"equality advocate / захисник рівності",definition:"Іронічний дисфемізм консервативних медіа для позначення людей, що надмірно активно захищають права меншин. Слово 'warrior' (воїн) підкреслює агресивність і нетерпимість активістів.",context:"Online commentators dismissed the petition organiser as just another social justice warrior.",source:"The Economist",year:"2023",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Ironic militancy metaphor"},
+  {lemma:"cancel culture",type:"dysphemism",domain:"Social Policy",referent:"social accountability / суспільна відповідальність",definition:"Дисфемізм консервативного дискурсу для позначення практики публічного остракізму. Підкреслює ірраціональний і тоталітарний характер громадського засудження.",context:"Conservatives cited cancel culture as evidence of intolerance on university campuses.",source:"The Economist",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Cultural totalitarianism metaphor"},
+  {lemma:"terminal illness",type:"euphemism",domain:"Social Policy",referent:"fatal disease / смертельна хвороба",definition:"Медичний евфемізм, що замінює пряму констатацію смертельного захворювання. 'Terminal' (кінцева) зберігає медичну точність, але пом'якшує прямолінійність смертного вироку.",context:"The hospital informed the family that the patient had been diagnosed with a terminal illness.",source:"The New York Times",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Medical register / death taboo"},
+  {lemma:"irregular migration",type:"euphemism",domain:"Migration",referent:"illegal immigration / нелегальна міграція",definition:"Євросоюзний та ООН-івський адміністративний евфемізм, що описує нелегальну міграцію через нерегулярність, а не через кримінальний вимір. Зберігає гідність мігрантів без кримінального маркування.",context:"EU officials agreed on new measures to address irregular migration from North Africa.",source:"The Economist",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Administrative neutralization"},
+  {lemma:"transit migrants",type:"euphemism",domain:"Migration",referent:"migrants passing through / мігранти, що проїздять",definition:"Нейтральний термін, що описує мігрантів через їхній географічний рух, а не статус. Знімає негативні конотації, позиціонуючи їх як тимчасових мандрівників.",context:"The report counted over 100,000 transit migrants passing through the Balkans last year.",source:"BBC News",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Geographic status neutralization"},
+  {lemma:"mixed migration flows",type:"euphemism",domain:"Migration",referent:"refugees and economic migrants / біженці та економічні мігранти",definition:"Адміністративний евфемізм ООН, що об'єднує різні категорії мігрантів в одному нейтральному терміні. Уникає ієрархізації між 'справжніми' біженцями та 'економічними' мігрантами.",context:"UNHCR warned that mixed migration flows made it difficult to process asylum applications fairly.",source:"The Guardian",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Categorical merging"},
+  {lemma:"humanitarian corridor",type:"euphemism",domain:"Migration",referent:"refugee route / маршрут біженців",definition:"Міжнародно-правовий термін для позначення безпечних шляхів евакуації. 'Humanitarian' (гуманітарний) надає технічним переговорам про кордони характер рятівної місії.",context:"Aid organisations called for the opening of a humanitarian corridor to allow civilians to flee.",source:"The Guardian",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Humanitarian rights framing"},
+  {lemma:"economic migrant",type:"euphemism",domain:"Migration",referent:"labour migrant / трудовий мігрант",definition:"Нейтральний адміністративний термін для осіб, що мігрують з економічних причин. У правому дискурсі перетворюється на квазі-дисфемізм для протиставлення 'справжнім' біженцям.",context:"Authorities said most of those arriving by boat were economic migrants, not asylum seekers.",source:"The Economist",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Administrative classification"},
+  {lemma:"displacement",type:"euphemism",domain:"Migration",referent:"forced expulsion / примусове виселення",definition:"Соціологічний евфемізм для позначення примусового переселення. 'Displacement' (зміщення) нейтральніше, ніж 'expulsion' (виселення) або 'flight' (втеча), і знімає наголос на примусовості.",context:"The UN reported a record number of people in displacement due to conflict and climate change.",source:"BBC News",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Physical movement abstraction"},
+  {lemma:"people on the move",type:"euphemism",domain:"Migration",referent:"migrants / мігранти",definition:"Гуманізуючий евфемізм правозахисних організацій, що підкреслює динамічний і людський характер міграції. Уникає будь-яких правових або кримінальних конотацій.",context:"The charity provided essential services for people on the move across the Mediterranean region.",source:"The Guardian",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Humanizing movement metaphor"},
+  {lemma:"reception centre",type:"euphemism",domain:"Migration",referent:"detention camp / табір для утримання",definition:"Адміністративний евфемізм для позначення таборів утримання мігрантів. 'Reception' (прийом) надає закритим установам образ гостинного місця зустрічі.",context:"Migrants reported dire conditions inside the reception centre despite official assurances.",source:"The Guardian",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Hospitality metaphor / institutional euphemism"},
+  {lemma:"managed migration",type:"euphemism",domain:"Migration",referent:"immigration control / контроль імміграції",definition:"Урядовий евфемізм для жорсткої міграційної політики. 'Managed' (контрольована) надає обмеженням образ раціонального та гуманного управління процесом.",context:"The prime minister pledged to implement a system of managed migration with clear entry criteria.",source:"BBC News",year:"2024",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Administrative control framing"},
+  {lemma:"pull factors",type:"euphemism",domain:"Migration",referent:"reasons for migration / причини міграції",definition:"Соціологічний евфемізм, що описує привабливість країни призначення для мігрантів. Позиціонує систему соціального забезпечення як магніт, а не як базову гуманітарну допомогу.",context:"The think tank claimed that generous welfare benefits were among the pull factors attracting migrants.",source:"The Economist",year:"2023",intent:"mitigation",intentLabel:"Пом'якшення",cogModel:"Market attraction metaphor"},
+  {lemma:"migration crisis",type:"dysphemism",domain:"Migration",referent:"refugee situation / ситуація з біженцями",definition:"Журналістський дисфемізм, що перетворює складний гуманітарний процес на кризу. 'Crisis' (криза) формує паніку та вимагає екстрених заходів, часто на шкоду правам мігрантів.",context:"The tabloid ran a front-page story about the migration crisis threatening to overwhelm border towns.",source:"The Economist",year:"2024",intent:"stigma",intentLabel:"Стигматизація",cogModel:"Emergency framing"},
+  {lemma:"invasion",type:"dysphemism",domain:"Migration",referent:"migration wave / хвиля міграції",definition:"Військова метафора вторгнення для опису міграції. Повністю переводить гуманітарний процес у площину агресії та загрози державному суверенітету.",context:"The politician described the influx of migrants as nothing less than an invasion of the country.",source:"The New York Times",year:"2023",intent:"stigma",intentLabel:"Стигматизація",cogModel:"Military invasion metaphor"},
+  {lemma:"boat people",type:"dysphemism",domain:"Migration",referent:"maritime asylum seekers / морські шукачі притулку",definition:"Деперсоналізуючий дисфемізм, що ідентифікує людей виключно через їхній спосіб пересування. Зводить складні долі людей до однієї характеристики — виду транспорту.",context:"The editorial referred to boat people as a threat to border security rather than as human beings in distress.",source:"The Economist",year:"2024",intent:"stigma",intentLabel:"Стигматизація",cogModel:"Transport dehumanization"},
+  {lemma:"welfare tourists",type:"dysphemism",domain:"Migration",referent:"EU mobile workers / мобільні працівники ЄС",definition:"Дисфемізм, що поєднує 'welfare' (соціальна допомога) і 'tourist' (турист) для стигматизації громадян ЄС, що переїздять до країн із кращими соціальними системами. Імплікує шахрайство та паразитизм.",context:"Anti-immigration campaigners attacked EU freedom of movement by warning of welfare tourists.",source:"The Economist",year:"2023",intent:"stigma",intentLabel:"Стигматизація",cogModel:"Tourist exploitation metaphor"},
+  {lemma:"fortress Europe",type:"dysphemism",domain:"Migration",referent:"EU border policy / міграційна політика ЄС",definition:"Метафора фортеці підкреслює жорстку ізоляційність ЄС від мігрантів. Вживається критиками для засудження закритості Союзу перед гуманітарними потребами.",context:"Human rights groups condemned what they called Fortress Europe for leaving migrants to drown.",source:"The Guardian",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Fortification metaphor"},
+  {lemma:"invasion of immigrants",type:"dysphemism",domain:"Migration",referent:"immigration / імміграція",definition:"Подвійна стигматизація через військову метафору та негативне слово 'immigrants'. Формує образ ворожого вторгнення замість природного демографічного процесу.",context:"The political ad claimed there was an invasion of immigrants coming to take jobs and benefits.",source:"The New York Times",year:"2023",intent:"stigma",intentLabel:"Стигматизація",cogModel:"Military hostility metaphor"},
+  {lemma:"chain migration",type:"dysphemism",domain:"Migration",referent:"family reunification / возз'єднання сімей",definition:"Консервативний дисфемізм для позначення права на возз'єднання сімей. Метафора ланцюга підкреслює безкінечний і нестримний характер цього процесу, формуючи образ загрози.",context:"The senator called for an end to chain migration, saying it brought in relatives with no skills.",source:"The New York Times",year:"2023",intent:"stigma",intentLabel:"Стигматизація",cogModel:"Chain / uncontrollable spread metaphor"},
+  {lemma:"queue jumpers",type:"dysphemism",domain:"Migration",referent:"asylum seekers / шукачі притулку",definition:"Британський дисфемізм, що звинувачує шукачів притулку у нечесному обході законних процедур. Апелює до британської культури черги як моральної норми.",context:"The tabloid labelled those crossing the Channel by boat as queue jumpers bypassing legal routes.",source:"The Economist",year:"2024",intent:"discredit",intentLabel:"Дискредитація",cogModel:"Fairness violation metaphor"},
+  {lemma:"hordes",type:"dysphemism",domain:"Migration",referent:"migrants / мігранти",definition:"Історична метафора монгольських орд підкреслює образ неконтрольованих, диких і загрозливих мас людей. Повністю позбавляє мігрантів людської гідності та індивідуальності.",context:"The columnist wrote about hordes of migrants overwhelming the reception systems of border countries.",source:"The Economist",year:"2023",intent:"stigma",intentLabel:"Стигматизація",cogModel:"Historical barbarism metaphor"},
+  {lemma:"alien",type:"dysphemism",domain:"Migration",referent:"foreigner / іноземець",definition:"Юридичний термін, що у публіцистиці набуває відчуженого та ксенофобського забарвлення. Підкреслює чужорідність та незбагненність особи, ніби вона з іншого світу.",context:"Critics condemned the use of the term alien in official government communications about migrants.",source:"The Guardian",year:"2024",intent:"stigma",intentLabel:"Стигматизація",cogModel:"Alienation / otherworldliness"}
+];
+
+let typeFilter = 'all';
+
+function setTypeFilter(type, btn) {
+  typeFilter = type;
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    b.className = 'filter-btn';
+  });
+  if (type === 'all') btn.classList.add('active-all');
+  else if (type === 'euphemism') btn.classList.add('active-euph');
+  else btn.classList.add('active-dysph');
+  applyFilters();
+}
+
+function applyFilters() {
+  const q = document.getElementById('searchInput').value.toLowerCase().trim();
+  const domain = document.getElementById('domainFilter').value;
+  const source = document.getElementById('sourceFilter').value;
+
+  const filtered = data.filter(e => {
+    if (typeFilter !== 'all' && e.type !== typeFilter) return false;
+    if (domain && e.domain !== domain) return false;
+    if (source && e.source !== source) return false;
+    if (q && !JSON.stringify(e).toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  renderEntries(filtered);
+}
+
+function renderEntries(list) {
+  const container = document.getElementById('entriesContainer');
+  const noR = document.getElementById('noResults');
+  
+  document.getElementById('countShown').textContent = list.length;
+  document.getElementById('countEuph').textContent = list.filter(e => e.type === 'euphemism').length;
+  document.getElementById('countDysph').textContent = list.filter(e => e.type === 'dysphemism').length;
+
+  if (list.length === 0) {
+    container.innerHTML = '';
+    noR.style.display = 'block';
+    return;
+  }
+  noR.style.display = 'none';
+
+  container.innerHTML = list.map((e, i) => `
+    <div class="entry" id="entry-${i}" onclick="toggleEntry(${i})">
+      <div class="entry-header">
+        <div style="flex:1">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+            <span class="entry-lemma">${e.lemma}</span>
+            <span class="tag ${e.type === 'euphemism' ? 'tag-euph' : 'tag-dysph'}">${e.type === 'euphemism' ? 'Евфемізм' : 'Дисфемізм'}</span>
+            <span class="domain-tag">${e.domain}</span>
+          </div>
+          <div class="entry-referent">→ <strong>${e.referent}</strong></div>
+        </div>
+        <div style="font-size:18px; color:var(--text-muted); user-select:none; padding-left:8px;">+</div>
+      </div>
+      <div class="entry-body">
+        <div class="field">
+          <div class="field-label">Визначення</div>
+          <div class="field-value">${e.definition}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">Ілюстративний контекст</div>
+          <div class="field-value quote">${e.context}</div>
+          <span class="source-pill">${e.source}, ${e.year}</span>
+        </div>
+        <div class="field" style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:0.3rem;">
+          <div>
+            <div class="field-label">Прагматична інтенція</div>
+            <span class="intent-tag intent-${e.intent}">${e.intentLabel}</span>
+          </div>
+          <div>
+            <div class="field-label">Когнітивна модель</div>
+            <div class="field-value" style="font-size:13px; color:var(--text-muted); font-style:italic;">${e.cogModel}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleEntry(i) {
+  const el = document.getElementById('entry-' + i);
+  const expanded = el.classList.toggle('expanded');
+  const plus = el.querySelector('.entry-header > div:last-child');
+  plus.textContent = expanded ? '−' : '+';
+}
+
+applyFilters();
+</script>
+</body>
+</html>
